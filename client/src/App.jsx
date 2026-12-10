@@ -1,11 +1,5 @@
-function App() {
-  return (
-    <>
-      <section id="center">
-        <p>hello my app</p>
-      </section>
-    </>
-  );
-}
+import AppRoutes from "./routes/AppRoutes";
 
-export default App;
+export default function App() {
+  return <AppRoutes />;
+}
