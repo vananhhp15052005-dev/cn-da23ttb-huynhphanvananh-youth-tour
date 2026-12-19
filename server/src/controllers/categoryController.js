@@ -137,10 +137,14 @@ export const createCategory = async (req, res) => {
       category,
     });
   } catch (error) {
-    console.error("Lỗi thêm danh mục:", error);
+    console.error("========== LỖI CẬP NHẬT DANH MỤC ==========");
+    console.error("Tên lỗi:", error.name);
+    console.error("Thông báo:", error.message);
+    console.error("Chi tiết:", error);
 
     return res.status(500).json({
-      message: "Không thể thêm danh mục!",
+      message: "Không thể cập nhật danh mục!",
+      error: error.message,
     });
   }
 };

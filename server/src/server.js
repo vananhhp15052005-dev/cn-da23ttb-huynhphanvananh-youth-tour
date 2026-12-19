@@ -10,6 +10,7 @@ import culturalContentRoutes from "./routes/culturalContentRoutes.js";
 import productRoutes from "./routes/productRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import serviceRoutes from "./routes/serviceRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
 
 import path from "path";
 import { fileURLToPath } from "url";
@@ -34,6 +35,8 @@ app.use("/api/cultural-contents", culturalContentRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/services", serviceRoutes);
+// API quản lý người dùng
+app.use("/api/admin/users", userRoutes);
 
 // API kiểm tra server
 app.get("/", (req, res) => {

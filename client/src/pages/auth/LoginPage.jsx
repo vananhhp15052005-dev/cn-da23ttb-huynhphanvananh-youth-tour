@@ -8,6 +8,8 @@ import useAuthStore from "../../stores/authStore";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+
+  // Lấy hàm login từ Zustand
   const login = useAuthStore((state) => state.login);
 
   const [form, setForm] = useState({
@@ -19,6 +21,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Xử lý thay đổi input
   const handleChange = (e) => {
     setForm({
       ...form,
@@ -26,6 +29,7 @@ export default function LoginPage() {
     });
   };
 
+  // Xử lý đăng nhập
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -38,19 +42,27 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
+      // Gọi API đăng nhập
       const result = await loginAPI({
         email: form.email.trim(),
         password: form.password,
       });
 
-      // Backend trả về trực tiếp token và user
+      console.log("Kết quả đăng nhập:", result);
+
+      // Lấy token và user từ Backend
       const { token, user } = result;
 
       if (!token || !user) {
         throw new Error("Dữ liệu đăng nhập không hợp lệ!");
       }
 
-      // Lưu token và thông tin tài khoản
+      // Kiểm tra hàm login
+      if (typeof login !== "function") {
+        throw new Error("Không tìm thấy hàm login trong Auth Store!");
+      }
+
+      // Lưu thông tin đăng nhập
       login(user, token);
 
       // Điều hướng theo vai trò
@@ -68,9 +80,11 @@ export default function LoginPage() {
           break;
 
         default:
-          navigate("/login", { replace: true });
+          throw new Error("Vai trò tài khoản không hợp lệ!");
       }
     } catch (err) {
+      console.error("Lỗi đăng nhập:", err);
+
       setError(
         err.response?.data?.message || err.message || "Đăng nhập thất bại!",
       );
@@ -115,7 +129,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Password */}
+        {/* Mật khẩu */}
         <div>
           <label className="mb-2 block text-sm font-semibold text-gray-700">
             Mật khẩu
@@ -147,7 +161,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Submit */}
+        {/* Nút đăng nhập */}
         <button
           type="submit"
           disabled={loading}
@@ -158,6 +172,7 @@ export default function LoginPage() {
           {loading ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
 
+        {/* Đăng ký */}
         <p className="text-center text-sm text-gray-500">
           Chưa có tài khoản?
           <Link

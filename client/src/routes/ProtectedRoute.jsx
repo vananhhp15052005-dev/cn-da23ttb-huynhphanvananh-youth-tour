@@ -2,33 +2,28 @@ import { Navigate, Outlet } from "react-router-dom";
 import useAuthStore from "../stores/authStore";
 
 export default function ProtectedRoute({ allowedRoles = [] }) {
-  const token = useAuthStore((state) => state.token);
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   // Chưa đăng nhập
-  if (!token || !user) {
+  if (!isAuthenticated || !token || !user) {
     return <Navigate to="/login" replace />;
   }
 
-  const role = String(user.role || "").toUpperCase();
-
-  // Không đúng quyền truy cập
-  if (!allowedRoles.includes(role)) {
-    if (role === "ADMIN") {
+  // Không có quyền truy cập
+  if (!allowedRoles.includes(user.role)) {
+    if (user.role === "ADMIN") {
       return <Navigate to="/admin/dashboard" replace />;
     }
 
-    if (role === "YOUTH") {
+    if (user.role === "YOUTH") {
       return <Navigate to="/youth/dashboard" replace />;
     }
 
-    if (role === "TOURIST") {
-      return <Navigate to="/" replace />;
-    }
-
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/" replace />;
   }
 
-  // Cho phép hiển thị route con
+  // Đủ quyền thì hiển thị trang con
   return <Outlet />;
 }

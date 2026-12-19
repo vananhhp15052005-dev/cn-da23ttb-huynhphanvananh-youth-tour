@@ -1,21 +1,36 @@
 import { Destination, Category, User } from "../models/index.js";
+import { Op } from "sequelize";
+
+// ========================================
+// CẤU HÌNH INCLUDE DÙNG CHUNG
+// ========================================
+
+const categoryInclude = {
+  model: Category,
+  as: "category",
+};
+
+const creatorInclude = {
+  model: User,
+  as: "creator",
+  attributes: ["id", "fullName", "email"],
+};
 
 // ========================================
 // 1. YOUTH ĐĂNG ĐỊA ĐIỂM DU LỊCH
 // ========================================
+
 export const createDestination = async (req, res) => {
   try {
     const { categoryId, name, description, address, latitude, longitude } =
       req.body;
 
-    // Kiểm tra dữ liệu bắt buộc
     if (!categoryId || !name?.trim() || !address?.trim()) {
       return res.status(400).json({
         message: "Vui lòng nhập danh mục, tên và địa chỉ địa điểm!",
       });
     }
 
-    // Kiểm tra danh mục
     const category = await Category.findByPk(categoryId);
 
     if (!category) {
@@ -24,17 +39,14 @@ export const createDestination = async (req, res) => {
       });
     }
 
-    // Kiểm tra loại danh mục
     if (category.categoryType !== "DESTINATION") {
       return res.status(400).json({
         message: "Danh mục được chọn không phải danh mục địa điểm!",
       });
     }
 
-    // Lấy đường dẫn hình ảnh từ Multer
     const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
 
-    // Tạo địa điểm mới
     const destination = await Destination.create({
       categoryId,
       createdBy: req.user.id,
@@ -57,17 +69,22 @@ export const createDestination = async (req, res) => {
 
     return res.status(500).json({
       message: "Có lỗi xảy ra khi đăng địa điểm!",
+      error: error.message,
     });
   }
 };
 
+// ========================================
+// 2. CẬP NHẬT ĐỊA ĐIỂM
+// ========================================
+
 export const updateDestination = async (req, res) => {
   try {
     const { id } = req.params;
+
     const { categoryId, name, description, address, latitude, longitude } =
       req.body;
 
-    // Tìm địa điểm cần cập nhật
     const destination = await Destination.findByPk(id);
 
     if (!destination) {
@@ -76,17 +93,19 @@ export const updateDestination = async (req, res) => {
       });
     }
 
-    // Chỉ chủ sở hữu mới được cập nhật
+    const userRole = req.user.role?.name || req.user.role;
+
+    // Chỉ chủ sở hữu mới được cập nhật nếu là YOUTH
     if (
-      req.user.role.name === "YOUTH" &&
-      destination.createdBy !== req.user.id
+      userRole === "YOUTH" &&
+      Number(destination.createdBy) !== Number(req.user.id)
     ) {
       return res.status(403).json({
         message: "Bạn không có quyền cập nhật địa điểm này!",
       });
     }
 
-    // Kiểm tra danh mục nếu có gửi lên
+    // Kiểm tra danh mục
     if (categoryId) {
       const category = await Category.findByPk(categoryId);
 
@@ -97,7 +116,6 @@ export const updateDestination = async (req, res) => {
       }
     }
 
-    // Cập nhật thông tin
     destination.categoryId = categoryId || destination.categoryId;
     destination.name = name?.trim() || destination.name;
     destination.description = description ?? destination.description;
@@ -105,14 +123,12 @@ export const updateDestination = async (req, res) => {
     destination.latitude = latitude ?? destination.latitude;
     destination.longitude = longitude ?? destination.longitude;
 
-    // Nếu có ảnh mới thì cập nhật đường dẫn ảnh
     if (req.file) {
       destination.imageUrl = `/uploads/${req.file.filename}`;
     }
 
-    // Nếu thanh niên chỉnh sửa bài viết đã duyệt,
-    // chuyển về trạng thái chờ duyệt
-    if (req.user.role.name === "YOUTH") {
+    // YOUTH chỉnh sửa thì chuyển về trạng thái chờ duyệt
+    if (userRole === "YOUTH") {
       destination.status = "PENDING";
       destination.rejectionReason = null;
     }
@@ -128,24 +144,22 @@ export const updateDestination = async (req, res) => {
 
     return res.status(500).json({
       message: "Có lỗi xảy ra khi cập nhật địa điểm!",
+      error: error.message,
     });
   }
 };
 
 // ========================================
-// 2. YOUTH XEM ĐỊA ĐIỂM DO MÌNH ĐĂNG
+// 3. YOUTH XEM ĐỊA ĐIỂM DO MÌNH ĐĂNG
 // ========================================
+
 export const getMyDestinations = async (req, res) => {
   try {
     const destinations = await Destination.findAll({
       where: {
         createdBy: req.user.id,
       },
-      include: [
-        {
-          model: Category,
-        },
-      ],
+      include: [categoryInclude],
       order: [["createdAt", "DESC"]],
     });
 
@@ -159,29 +173,22 @@ export const getMyDestinations = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể lấy danh sách địa điểm!",
+      error: error.message,
     });
   }
 };
 
 // ========================================
-// 3. ADMIN XEM DANH SÁCH ĐỊA ĐIỂM CHỜ DUYỆT
+// 4. ADMIN XEM DANH SÁCH ĐỊA ĐIỂM CHỜ DUYỆT
 // ========================================
+
 export const getPendingDestinations = async (req, res) => {
   try {
     const destinations = await Destination.findAll({
       where: {
         status: "PENDING",
       },
-      include: [
-        {
-          model: Category,
-        },
-        {
-          model: User,
-          as: "creator",
-          attributes: ["id", "fullName", "email"],
-        },
-      ],
+      include: [categoryInclude, creatorInclude],
       order: [["createdAt", "ASC"]],
     });
 
@@ -195,13 +202,15 @@ export const getPendingDestinations = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể lấy danh sách địa điểm chờ duyệt!",
+      error: error.message,
     });
   }
 };
 
 // ========================================
-// 4. ADMIN DUYỆT ĐỊA ĐIỂM
+// 5. ADMIN DUYỆT ĐỊA ĐIỂM
 // ========================================
+
 export const approveDestination = async (req, res) => {
   try {
     const { id } = req.params;
@@ -234,19 +243,21 @@ export const approveDestination = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể duyệt địa điểm!",
+      error: error.message,
     });
   }
 };
 
 // ========================================
-// 5. ADMIN TỪ CHỐI ĐỊA ĐIỂM
+// 6. ADMIN TỪ CHỐI ĐỊA ĐIỂM
 // ========================================
+
 export const rejectDestination = async (req, res) => {
   try {
     const { id } = req.params;
     const { rejectionReason } = req.body;
 
-    if (!rejectionReason || !rejectionReason.trim()) {
+    if (!rejectionReason?.trim()) {
       return res.status(400).json({
         message: "Vui lòng nhập lý do từ chối địa điểm!",
       });
@@ -280,24 +291,22 @@ export const rejectDestination = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể từ chối địa điểm!",
+      error: error.message,
     });
   }
 };
 
 // ========================================
-// 6. KHÁCH TRUY CẬP XEM ĐỊA ĐIỂM ĐÃ DUYỆT
+// 7. KHÁCH TRUY CẬP XEM ĐỊA ĐIỂM ĐÃ DUYỆT
 // ========================================
+
 export const getApprovedDestinations = async (req, res) => {
   try {
     const destinations = await Destination.findAll({
       where: {
         status: "APPROVED",
       },
-      include: [
-        {
-          model: Category,
-        },
-      ],
+      include: [categoryInclude],
       order: [["createdAt", "DESC"]],
     });
 
@@ -311,13 +320,15 @@ export const getApprovedDestinations = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể lấy danh sách địa điểm!",
+      error: error.message,
     });
   }
 };
 
 // ========================================
-// 7. XEM CHI TIẾT ĐỊA ĐIỂM ĐÃ DUYỆT
+// 8. XEM CHI TIẾT ĐỊA ĐIỂM ĐÃ DUYỆT
 // ========================================
+
 export const getDestinationById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -328,9 +339,7 @@ export const getDestinationById = async (req, res) => {
         status: "APPROVED",
       },
       include: [
-        {
-          model: Category,
-        },
+        categoryInclude,
         {
           model: User,
           as: "creator",
@@ -354,6 +363,76 @@ export const getDestinationById = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể lấy thông tin địa điểm!",
+      error: error.message,
+    });
+  }
+};
+
+// ========================================
+// 9. ADMIN XEM TẤT CẢ ĐỊA ĐIỂM
+// ========================================
+
+export const getAdminDestinations = async (req, res) => {
+  try {
+    const { search, status, categoryId } = req.query;
+
+    const where = {};
+
+    // Tìm kiếm theo tên hoặc địa chỉ
+    if (search?.trim()) {
+      where[Op.or] = [
+        {
+          name: {
+            [Op.like]: `%${search.trim()}%`,
+          },
+        },
+        {
+          address: {
+            [Op.like]: `%${search.trim()}%`,
+          },
+        },
+      ];
+    }
+
+    // Lọc theo trạng thái
+    if (status) {
+      const validStatuses = ["PENDING", "APPROVED", "REJECTED", "HIDDEN"];
+
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({
+          message: "Trạng thái địa điểm không hợp lệ!",
+        });
+      }
+
+      where.status = status;
+    }
+
+    // Lọc theo danh mục
+    if (categoryId) {
+      where.categoryId = categoryId;
+    }
+
+    const destinations = await Destination.findAll({
+      where,
+      include: [categoryInclude, creatorInclude],
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({
+      message: "Lấy danh sách địa điểm thành công!",
+      total: destinations.length,
+      destinations,
+    });
+  } catch (error) {
+    console.error("========== LỖI LẤY DANH SÁCH ĐỊA ĐIỂM ==========");
+    console.error("Message:", error.message);
+    console.error("Name:", error.name);
+    console.error("SQL:", error.sql);
+    console.error("Stack:", error.stack);
+
+    return res.status(500).json({
+      message: "Không thể lấy danh sách địa điểm!",
+      error: error.message,
     });
   }
 };

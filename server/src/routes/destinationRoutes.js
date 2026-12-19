@@ -2,13 +2,14 @@ import express from "express";
 
 import {
   createDestination,
+  updateDestination,
   getMyDestinations,
   getPendingDestinations,
   approveDestination,
   rejectDestination,
   getApprovedDestinations,
   getDestinationById,
-  updateDestination,
+  getAdminDestinations,
 } from "../controllers/destinationController.js";
 
 import { authenticate } from "../middlewares/authMiddleware.js";
@@ -17,10 +18,21 @@ import { uploadImage } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
 
-// 1. API công khai
+// ========================================
+// 1. API CÔNG KHAI
+// ========================================
+
+// Khách xem danh sách địa điểm đã duyệt
 router.get("/", getApprovedDestinations);
 
-// 2. API dành cho YOUTH
+// Xem chi tiết địa điểm
+router.get("/:id", getDestinationById);
+
+// ========================================
+// 2. API DÀNH CHO YOUTH
+// ========================================
+
+// Đăng địa điểm
 router.post(
   "/",
   authenticate,
@@ -29,6 +41,10 @@ router.post(
   createDestination,
 );
 
+// Xem địa điểm do mình đăng
+router.get("/my", authenticate, authorizeRoles("YOUTH"), getMyDestinations);
+
+// Cập nhật địa điểm
 router.put(
   "/:id",
   authenticate,
@@ -37,7 +53,11 @@ router.put(
   updateDestination,
 );
 
-// 3. API dành cho ADMIN
+// ========================================
+// 3. API DÀNH CHO ADMIN
+// ========================================
+
+// Xem địa điểm chờ duyệt
 router.get(
   "/admin/pending",
   authenticate,
@@ -45,6 +65,7 @@ router.get(
   getPendingDestinations,
 );
 
+// Duyệt địa điểm
 router.patch(
   "/admin/:id/approve",
   authenticate,
@@ -52,6 +73,7 @@ router.patch(
   approveDestination,
 );
 
+// Từ chối địa điểm
 router.patch(
   "/admin/:id/reject",
   authenticate,
@@ -59,7 +81,12 @@ router.patch(
   rejectDestination,
 );
 
-// 4. API xem chi tiết địa điểm
-router.get("/:id", getDestinationById);
+// ADMIN xem tất cả địa điểm
+router.get(
+  "/admin",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  getAdminDestinations,
+);
 
 export default router;
